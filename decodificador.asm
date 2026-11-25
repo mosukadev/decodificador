@@ -35,7 +35,11 @@ _start:
     call _ler_string
 
     lea rdi, [nome_entrada]
+    push rdi
+    push rsi
+    push buffer
     call _copiar_buffer
+    add rsp, 32
 
     ;; A parte abaixo é só pra testar
     ; lea rsi, [nome_entrada]
@@ -54,7 +58,13 @@ _start:
 
     call _ler_string
 
+    push rax
     lea rdi, [nome_saida]
+    push rdi
+    push rsi
+    push buffer
+
+
     call _copiar_buffer
 
     ;; A parte abaixo é só pra testar
@@ -80,7 +90,6 @@ _ler_string:
     syscall
 
     mov byte [buffer + rax], 0
-
     ret
 
 _escrever_string:
@@ -109,15 +118,20 @@ _encontrar_tamanho:
 .fim_tamanho:
     ret
 
-
-
-fim_programa:
-    mov rax,60
-    mov rdi,0
-    syscall
-
-
 _copiar_buffer:
+    ;; Falta passar ainda o rax
+    mov rax, [rsp + 8]
+    mov buffer, rax
+    ; pop buffer
+    mov rsi, [rsp + 16]
+    ; pop rsi
+    mov rdi, [rsp + 24]
+    ; pop rdi
+    mov rax, [rsp + 32]
+    ; pop rax
+
+    
+    cld
     lea rsi, [buffer]
     inc rax
     mov rcx, rax
@@ -125,6 +139,8 @@ _copiar_buffer:
     ret
 
 _copiar_para_buffer:
+    pop rdi
+    cld
     call _encontrar_tamanho
     inc rcx
 

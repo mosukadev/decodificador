@@ -8,6 +8,7 @@ section .data
     tam_entrada equ $ - msg_entrada
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
     tam_saida equ $ - msg_saida
+    nova_linha db 10
 
 section .bss
     nome_entrada resb 256
@@ -23,8 +24,6 @@ section .text
 
 _start:
     ; TODO: solicitar e ler nome do arquivo de entrada
-        ; printar msg_entrada
-        ; chamar função de ler string
         
     mov rax, 1
     mov rdi, 1
@@ -32,23 +31,19 @@ _start:
     mov rdx, tam_entrada
     syscall
 
+    ; lea rax, [buffer]
+    ; push rax
+    lea rax, [nome_entrada]
+    push rax
     call _ler_string
-
-    lea rdi, [nome_entrada]
-    push rdi
-    push rsi
-    push buffer
-    call _copiar_buffer
-    add rsp, 32
-
-    ;; A parte abaixo é só pra testar
-    ; lea rsi, [nome_entrada]
-    ; call _copiar_para_buffer
+    add rsp, 8
+    
+    ; lea rax, [nome_entrada]
+    ; push rax
     ; call _escrever_string
+    ; add rsp,8
 
     ; TODO: solicitar e ler nome do arquivo de saída
-        ; printar msg_saida
-        ; chamar função de ler string
 
     mov rax, 1
     mov rdi, 1
@@ -56,21 +51,15 @@ _start:
     mov rdx, tam_saida
     syscall
 
-    call _ler_string
-
+    lea rax, [nome_saida]
     push rax
-    lea rdi, [nome_saida]
-    push rdi
-    push rsi
-    push buffer
+    call _ler_string
+    add rsp, 8
 
-
-    call _copiar_buffer
-
-    ;; A parte abaixo é só pra testar
-    ; lea rsi, [nome_saida]
-    ; call _copiar_para_buffer
+    ; lea rax, [nome_saida]
+    ; push rax
     ; call _escrever_string
+    ; add rsp, 8
 
 
     ; TODO: abrir arquivos usando abre_arquivo
@@ -83,23 +72,38 @@ _start:
 
 
 _ler_string:
+    mov rsi, [rsp + 8]
+
     mov rax, 0
     mov rdi, 0
-    mov rsi, buffer
+    ; mov rsi, buffer
     mov rdx, 255
     syscall
 
-    mov byte [buffer + rax], 0
+    cmp rax, 0
+    je .fim_leitura
+
+    cmp byte[rsi + rax -1],10
+    jne .fim_leitura
+    dec rax
+
+.fim_leitura:
+    mov byte [rsi + rax], 0
     ret
 
 _escrever_string:
-    mov rsi, buffer
+    mov rsi, [rsp+8]
     call _encontrar_tamanho
 
     mov rax, 1
     mov rdi, 1
-    mov rsi, buffer
-    mov rdx, rcx
+    mov rdx, rcx ;; pega o tamanho que enconjtrou em encontar tamanho
+    syscall
+
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, nova_linha
+    mov rdx, 1
     syscall
 
     ret
@@ -118,33 +122,3 @@ _encontrar_tamanho:
 .fim_tamanho:
     ret
 
-_copiar_buffer:
-    ;; Falta passar ainda o rax
-    mov rax, [rsp + 8]
-    mov buffer, rax
-    ; pop buffer
-    mov rsi, [rsp + 16]
-    ; pop rsi
-    mov rdi, [rsp + 24]
-    ; pop rdi
-    mov rax, [rsp + 32]
-    ; pop rax
-
-    
-    cld
-    lea rsi, [buffer]
-    inc rax
-    mov rcx, rax
-    rep movsb
-    ret
-
-_copiar_para_buffer:
-    pop rdi
-    cld
-    call _encontrar_tamanho
-    inc rcx
-
-    lea rdi, [buffer]
-
-    rep movsb
-    ret

@@ -1,10 +1,14 @@
+
 ; Esqueleto NASM x86-64 Linux
 
 global _start
 
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
+    tam_entrada equ $ - msg_entrada
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
+    tam_saida equ $ - msg_saida
+    nova_linha db 10
 
 section .bss
     nome_entrada resb 256
@@ -14,15 +18,53 @@ section .bss
     descr_entrada resq 1
     descr_saida   resq 1
     code_point    resq 1
+    buffer       resb 256
 
 section .text
 
 _start:
+    ; TODO: solicitar e ler nome do arquivo de entrada
+        
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, msg_entrada
+    mov rdx, tam_entrada
+    syscall
+
+    ; lea rax, [buffer]
+    ; push rax
+    lea rax, [nome_entrada]
+    push rax
+    call _ler_string
+    add rsp, 8
+    
+    ; lea rax, [nome_entrada]
+    ; push rax
+    ; call _escrever_string
+    ; add rsp,8
+
+    ; TODO: solicitar e ler nome do arquivo de saída
+
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, msg_saida
+    mov rdx, tam_saida
+    syscall
+
+    lea rax, [nome_saida]
+    push rax
+    call _ler_string
+    add rsp, 8
+
+    ; lea rax, [nome_saida]
+    ; push rax
+    ; call _escrever_string
+    ; add rsp, 8
+
+
+    ; TODO: abrir arquivos usando abre_arquivo
     ; Os parâmetros são passados na ordem inversa da
     ; documentação devido à pilha!
-
-    ; TODO: solicitar e ler nome do arquivo de entrada
-    ; TODO: solicitar e ler nome do arquivo de saída
 
     push qword 0
     push qword nome_entrada
@@ -42,7 +84,8 @@ _start:
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
     ; TODO: combinar bits para reconstruir o code point
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-
+    ; TODO: fechar os arquivos e encerrar com sys_exit
+    
     push qword [descr_entrada]
     call fecha_arquivo
     add rsp, 8
@@ -52,7 +95,7 @@ _start:
     add rsp, 8
 
     jmp fim_programa
-
+    
 ; rdi=endereço da var com o nome do arquivo
 ; rsi=modo_abertura
 ; return -> rax=descritor do arquivo
@@ -68,7 +111,7 @@ abre_arquivo:
 
 ; rdi=descritor do arquivo
 ; rsi=endreço da var que armazena o byte
-; return -> rax=qntd de bytes lidos
+; return -> rax=qntd de bytes lidos    
 le_byte_arquivo:
     mov rdi, [rsp+8]
     mov rsi, [rsp+16]
@@ -86,6 +129,55 @@ fecha_arquivo:
     mov rax, 3
     syscall
 
+    ret
+ 
+
+_ler_string:
+    mov rsi, [rsp + 8]
+
+    mov rax, 0
+    mov rdi, 0
+    ; mov rsi, buffer
+    mov rdx, 255
+    syscall
+
+    cmp rax, 0
+    je .fim_leitura
+
+    cmp byte[rsi + rax -1],10
+    jne .fim_leitura
+    dec rax
+
+.fim_leitura:
+    mov byte [rsi + rax], 0
+    ret
+
+_escrever_string:
+    mov rsi, [rsp+8]
+    call _encontrar_tamanho
+
+    mov rax, 1
+    mov rdi, 1
+    mov rdx, rcx ;; pega o tamanho que enconjtrou em encontar tamanho
+    syscall
+
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, nova_linha
+
+
+_encontrar_tamanho:
+    xor rcx, rcx
+
+
+.loop_tamanho:
+    cmp byte [rsi + rcx] , 0
+    je .fim_tamanho
+
+    inc rcx
+    jmp .loop_tamanho
+
+.fim_tamanho:
     ret
 
 fim_programa:

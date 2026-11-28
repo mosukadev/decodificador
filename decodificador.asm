@@ -187,6 +187,44 @@ _encontrar_tamanho:
 
 .fim_tamanho:
     ret
+
+tamanho_utf8:
+    ;mov rcx, [rsp+8]
+    ;and rcx, 10000000b
+    ;cmp rcx, 00000000b
+    ;je .tamanho_1_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11100000b
+    cmp rcx, 11000000b
+    je .tamanho_2_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11110000b
+    cmp rcx, 11100000b
+    je .tamanho_3_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11111000b
+    cmp rcx, 11110000b
+    je .tamanho_4_bytes
+
+.tamanho_1_bytes:
+    mov rax, 1
+    jmp .fim_tamanho_utf8
+
+.tamanho_2_bytes:
+    mov rax, 2
+    jmp .fim_tamanho_utf8
+
+.tamanho_3_bytes:
+    mov rax, 3
+    jmp .fim_tamanho_utf8
+
+.tamanho_4_bytes:
+    mov rax, 4
+    jmp .fim_tamanho_utf8
+
+.fim_tamanho_utf8:
+    ret
+
 ; rax=valor do code point
 ; rdi=endereço do buffer
 gera_string_hexadecimal:

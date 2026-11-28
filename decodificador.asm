@@ -9,7 +9,7 @@ section .data
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
     tam_saida equ $ - msg_saida
     nova_linha db 10
-
+    digitos_hex db "0123456789ABCDEF"
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -84,6 +84,14 @@ _start:
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
     ; TODO: combinar bits para reconstruir o code point
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+    push qword buffer_hex
+    push qword[code_point]
+    call gera_string_hexadecimal
+    add rsp, 16 
+    push qword buffer_hex
+    push qword [descr_saida]
+    call grava_string_arquivo
+    add rsp, 16
     ; TODO: fechar os arquivos e encerrar com sys_exit
     
     push qword [descr_entrada]
@@ -179,7 +187,41 @@ _encontrar_tamanho:
 
 .fim_tamanho:
     ret
-
+; rax=valor do code point
+; rdi=endereço do buffer
+gera_string_hexadecimal:
+    mov rax, [rsp+8]
+    mov rdi, [rsp+16]
+    mov byte [rdi], '0'
+    mov byte [rdi + 1], 'x'
+    add rdi, 2
+    mov r8, 16
+    mov rcx, 0 ;; quantidade de dígitos
+.divide:
+    mov rdx, 0
+    div r8 ;; resto em rdx
+    mov dl, [digitos_hex + rdx] ;; troca o resto pelo caractere
+    push rdx
+    inc rcx
+    cmp rax, 0
+    jne .divide
+.desempilha:
+    pop rdx
+    mov [rdi], dl
+    inc rdi
+    dec rcx
+    jnz .desempilha
+    mov byte [rdi], 10
+    mov byte [rdi + 1], 0
+    ret
+grava_string_arquivo:
+    mov rdi, [rsp+8]
+    mov rsi, [rsp+16]
+    call _encontrar_tamanho
+    mov rax, 1
+    mov rdx, rcx
+    syscall
+    ret
 fim_programa:
     mov rax, 60
     mov rdi, 0

@@ -28,29 +28,34 @@ section .text
 _start:
     ; solicitar e ler nome do arquivo de entrada
         
-    mov rax, 1
-    mov rdi, 1
-    mov rsi, msg_entrada
-    mov rdx, tam_entrada
-    syscall
+    ; mov rax, 1
+    ; mov rdi, 1
+    ; mov rsi, msg_entrada
+    ; mov rdx, tam_entrada
+    ; syscall
+    lea rax, [msg_entrada]
+    push rax
+    call escreve_string
+    add rsp, 8
 
+    push qword 255
     lea rax, [nome_entrada]
     push rax
-    call _ler_string
-    add rsp, 8
+    call le_string
+    add rsp, 16
 
     ; solicitar e ler nome do arquivo de saída
 
-    mov rax, 1
-    mov rdi, 1
-    mov rsi, msg_saida
-    mov rdx, tam_saida
-    syscall
+    lea rax, [msg_saida]
+    push rax
+    call escreve_string
+    add rsp, 8
 
+    push qword 255
     lea rax, [nome_saida]
     push rax
-    call _ler_string
-    add rsp, 8
+    call le_string
+    add rsp, 16
 
     ; abrir arquivos usando abre_arquivo
 
@@ -187,13 +192,14 @@ fecha_arquivo:
 
     ret
  
-_ler_string:
+le_string:
     mov rsi, [rsp + 8]
+    mov rdx, [rsp + 16]
 
     mov rax, 0
     mov rdi, 0
     ; mov rsi, buffer
-    mov rdx, 255
+    ; mov rdx, 255
     syscall
 
     cmp rax, 0
@@ -207,7 +213,7 @@ _ler_string:
     mov byte [rsi + rax], 0
     ret
 
-_escrever_string:
+escreve_string:
     mov rsi, [rsp+8]
     call _encontrar_tamanho
 
@@ -216,9 +222,10 @@ _escrever_string:
     mov rdx, rcx ;; pega o tamanho que enconjtrou em encontar tamanho
     syscall
 
-    mov rax, 1
-    mov rdi, 1
-    mov rsi, nova_linha
+    ret
+    ; mov rax, 1
+    ; mov rdi, 1
+    ; mov rsi, nova_linha
 
 _encontrar_tamanho:
     xor rcx, rcx
@@ -345,6 +352,8 @@ grava_string_arquivo:
     mov rdi, [rsp+8]
     mov rsi, [rsp+16]
     call _encontrar_tamanho
+    mov rsi, [rsp+16]
+    mov rdi, [rsp+8]
     mov rax, 1
     mov rdx, rcx
     syscall

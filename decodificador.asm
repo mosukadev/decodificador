@@ -19,6 +19,7 @@ section .bss
     descr_saida   resq 1
     code_point    resq 1
     buffer       resb 256
+    bytes_utf8   resb 4
 
 section .text
 
@@ -79,10 +80,42 @@ _start:
     add rsp, 16
 
     mov [descr_saida], rax
-    
+
+.loop_leitura_utf8:
+
     ; TODO: loop de leitura byte a byte
+
+    push qword byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 0
+    jle .finaliza
+
+    mov al, [byte_arq]
+    mov [bytes_utf8], al
+
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+
+    movzx rax, byte [bytes_utf8]
+    push qword rax
+    call tamanho_utf8
+    add rsp, 8
+    mov r12, rax
+
+    xor r13, r13
+
+    call loop_leitura_bytes
+    
     ; TODO: combinar bits para reconstruir o code point
+
+    push r12
+    push qword bytes_utf8
+    call decodifica_utf8
+    add rsp, 16
+    mov [code_point], rax
+
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     push qword buffer_hex
     push qword[code_point]
@@ -92,8 +125,13 @@ _start:
     push qword [descr_saida]
     call grava_string_arquivo
     add rsp, 16
+
+    jmp .loop_leitura_utf8
+
+.finaliza:
+
     ; TODO: fechar os arquivos e encerrar com sys_exit
-    
+
     push qword [descr_entrada]
     call fecha_arquivo
     add rsp, 8
@@ -103,7 +141,26 @@ _start:
     add rsp, 8
 
     jmp fim_programa
+
+
+loop_leitura_bytes:
+
+    inc r13
+    cmp r13, r12
+    jge .fim_loop_leitura_bytes
+
+    push qword byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+    mov al, [byte_arq]
+    mov [bytes_utf8 + r13], al
+
     
+    jmp loop_leitura_bytes
+.fim_loop_leitura_bytes:
+    ret
+
 ; rdi=endereço da var com o nome do arquivo
 ; rsi=modo_abertura
 ; return -> rax=descritor do arquivo
@@ -187,6 +244,90 @@ _encontrar_tamanho:
 
 .fim_tamanho:
     ret
+
+tamanho_utf8:
+    mov rcx, [rsp+8]
+    and rcx, 10000000b
+    cmp rcx, 00000000b
+    je .tamanho_1_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11100000b
+    cmp rcx, 11000000b
+    je .tamanho_2_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11110000b
+    cmp rcx, 11100000b
+    je .tamanho_3_bytes
+    ;mov rcx, [rsp+8]
+    ;and rcx, 11111000b
+    ;cmp rcx, 11110000b
+    ;je .tamanho_4_bytes
+
+.tamanho_4_bytes:
+    mov rax, 4
+    jmp .fim_tamanho_utf8
+
+.tamanho_3_bytes:
+    mov rax, 3
+    jmp .fim_tamanho_utf8
+
+.tamanho_2_bytes:
+    mov rax, 2
+    jmp .fim_tamanho_utf8
+
+.tamanho_1_bytes:
+    mov rax, 1
+    jmp .fim_tamanho_utf8
+
+.fim_tamanho_utf8:
+    ret
+
+decodifica_utf8:
+    mov rsi, [rsp+8]
+    mov rcx, [rsp+16]
+    movzx rax, byte [rsi]
+    mov r8, 0
+
+    cmp rcx, 1
+    je .tamanho_1_bytes
+    cmp rcx, 2
+    je .tamanho_2_bytes
+    cmp rcx, 3
+    je .tamanho_3_bytes
+
+.tamanho_4_bytes:
+    and rax, 0x07
+    jmp .loop_bytes
+
+.tamanho_3_bytes:
+    and rax, 0x0F
+    jmp .loop_bytes
+
+.tamanho_2_bytes:
+    and rax, 0x1F
+    jmp .loop_bytes
+
+.tamanho_1_bytes:
+    and rax, 0x7F
+    jmp .loop_bytes
+
+.loop_bytes:
+    inc r8
+    cmp rcx, r8
+    jle .fim_decodifica_utf8
+
+    shl rax, 6
+
+    movzx rdx, byte [rsi+r8]
+    and rdx, 00111111b
+    or rax, rdx
+
+    jmp .loop_bytes
+
+.fim_decodifica_utf8:
+    ret
+
+
 ; rax=valor do code point
 ; rdi=endereço do buffer
 gera_string_hexadecimal:

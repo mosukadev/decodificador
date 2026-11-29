@@ -19,6 +19,7 @@ section .bss
     descr_saida   resq 1
     code_point    resq 1
     buffer       resb 256
+    bytes_utf8   resb 4
 
 section .text
 
@@ -79,10 +80,42 @@ _start:
     add rsp, 16
 
     mov [descr_saida], rax
-    
+
+.loop_leitura_utf8:
+
     ; TODO: loop de leitura byte a byte
+
+    push qword byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 0
+    jle .finaliza
+
+    mov al, [byte_arq]
+    mov [bytes_utf8], al
+
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+
+    movzx rax, byte [bytes_utf8]
+    push qword rax
+    call tamanho_utf8
+    add rsp, 8
+    mov r12, rax
+
+    xor r13, r13
+
+    call loop_leitura_bytes
+    
     ; TODO: combinar bits para reconstruir o code point
+
+    push r12
+    push qword bytes_utf8
+    call decodifica_utf8
+    add rsp, 16
+    mov [code_point], rax
+
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     push qword buffer_hex
     push qword[code_point]
@@ -92,8 +125,13 @@ _start:
     push qword [descr_saida]
     call grava_string_arquivo
     add rsp, 16
+
+    jmp .loop_leitura_utf8
+
+.finaliza:
+
     ; TODO: fechar os arquivos e encerrar com sys_exit
-    
+
     push qword [descr_entrada]
     call fecha_arquivo
     add rsp, 8
@@ -103,7 +141,26 @@ _start:
     add rsp, 8
 
     jmp fim_programa
+
+
+loop_leitura_bytes:
+
+    inc r13
+    cmp r13, r12
+    jge .fim_loop_leitura_bytes
+
+    push qword byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+    mov al, [byte_arq]
+    mov [bytes_utf8 + r13], al
+
     
+    jmp loop_leitura_bytes
+.fim_loop_leitura_bytes:
+    ret
+
 ; rdi=endereço da var com o nome do arquivo
 ; rsi=modo_abertura
 ; return -> rax=descritor do arquivo
@@ -226,10 +283,10 @@ tamanho_utf8:
     ret
 
 decodifica_utf8:
-    mov rcx, [rsp+16]
-    mov r8, 0
     mov rsi, [rsp+8]
+    mov rcx, [rsp+16]
     movzx rax, byte [rsi]
+    mov r8, 0
 
     cmp rcx, 1
     je .tamanho_1_bytes

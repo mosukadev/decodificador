@@ -84,11 +84,13 @@ _start:
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
     ; TODO: combinar bits para reconstruir o code point
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    push qword buffer_hex
+    lea rax, [buffer_hex]
+    push rax
     push qword[code_point]
     call gera_string_hexadecimal
     add rsp, 16 
-    push qword buffer_hex
+    lea rax, [buffer_hex]
+    push rax
     push qword [descr_saida]
     call grava_string_arquivo
     add rsp, 16
@@ -215,11 +217,11 @@ gera_string_hexadecimal:
     mov byte [rdi + 1], 0
     ret
 grava_string_arquivo:
-    mov rdi, [rsp+8]
     mov rsi, [rsp+16]
     call _encontrar_tamanho
-    mov rax, 1
     mov rdx, rcx
+    mov rdi, [rsp+8]
+    mov rax, 1
     syscall
     ret
 fim_programa:

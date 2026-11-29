@@ -1,5 +1,6 @@
+; NASM x86-64 Linux
 
-; Esqueleto NASM x86-64 Linux
+default rel
 
 global _start
 
@@ -10,6 +11,7 @@ section .data
     tam_saida equ $ - msg_saida
     nova_linha db 10
     digitos_hex db "0123456789ABCDEF"
+
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -24,7 +26,7 @@ section .bss
 section .text
 
 _start:
-    ; TODO: solicitar e ler nome do arquivo de entrada
+    ; solicitar e ler nome do arquivo de entrada
         
     mov rax, 1
     mov rdi, 1
@@ -32,19 +34,12 @@ _start:
     mov rdx, tam_entrada
     syscall
 
-    ; lea rax, [buffer]
-    ; push rax
     lea rax, [nome_entrada]
     push rax
     call _ler_string
     add rsp, 8
-    
-    ; lea rax, [nome_entrada]
-    ; push rax
-    ; call _escrever_string
-    ; add rsp,8
 
-    ; TODO: solicitar e ler nome do arquivo de saída
+    ; solicitar e ler nome do arquivo de saída
 
     mov rax, 1
     mov rdi, 1
@@ -57,13 +52,8 @@ _start:
     call _ler_string
     add rsp, 8
 
-    ; lea rax, [nome_saida]
-    ; push rax
-    ; call _escrever_string
-    ; add rsp, 8
+    ; abrir arquivos usando abre_arquivo
 
-
-    ; TODO: abrir arquivos usando abre_arquivo
     ; Os parâmetros são passados na ordem inversa da
     ; documentação devido à pilha!
 
@@ -83,7 +73,7 @@ _start:
 
 .loop_leitura_utf8:
 
-    ; TODO: loop de leitura byte a byte
+    ; loop de leitura byte a byte
 
     push qword byte_arq
     push qword [descr_entrada]
@@ -96,7 +86,7 @@ _start:
     mov al, [byte_arq]
     mov [bytes_utf8], al
 
-    ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+    ; determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
 
     movzx rax, byte [bytes_utf8]
     push qword rax
@@ -108,7 +98,7 @@ _start:
 
     call loop_leitura_bytes
     
-    ; TODO: combinar bits para reconstruir o code point
+    ; combinar bits para reconstruir o code point
 
     push r12
     push qword bytes_utf8
@@ -116,7 +106,8 @@ _start:
     add rsp, 16
     mov [code_point], rax
 
-    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+    ; chamar gera_string_hexadecimal e grava_string_arquivo
+
     push qword buffer_hex
     push qword[code_point]
     call gera_string_hexadecimal
@@ -130,7 +121,7 @@ _start:
 
 .finaliza:
 
-    ; TODO: fechar os arquivos e encerrar com sys_exit
+    ; fechar os arquivos e encerrar com sys_exit
 
     push qword [descr_entrada]
     call fecha_arquivo
@@ -141,7 +132,6 @@ _start:
     add rsp, 8
 
     jmp fim_programa
-
 
 loop_leitura_bytes:
 
@@ -158,6 +148,7 @@ loop_leitura_bytes:
 
     
     jmp loop_leitura_bytes
+
 .fim_loop_leitura_bytes:
     ret
 
@@ -196,7 +187,6 @@ fecha_arquivo:
 
     ret
  
-
 _ler_string:
     mov rsi, [rsp + 8]
 
@@ -230,10 +220,8 @@ _escrever_string:
     mov rdi, 1
     mov rsi, nova_linha
 
-
 _encontrar_tamanho:
     xor rcx, rcx
-
 
 .loop_tamanho:
     cmp byte [rsi + rcx] , 0
@@ -258,10 +246,6 @@ tamanho_utf8:
     and rcx, 11110000b
     cmp rcx, 11100000b
     je .tamanho_3_bytes
-    ;mov rcx, [rsp+8]
-    ;and rcx, 11111000b
-    ;cmp rcx, 11110000b
-    ;je .tamanho_4_bytes
 
 .tamanho_4_bytes:
     mov rax, 4
@@ -327,7 +311,6 @@ decodifica_utf8:
 .fim_decodifica_utf8:
     ret
 
-
 ; rax=valor do code point
 ; rdi=endereço do buffer
 gera_string_hexadecimal:
@@ -338,6 +321,7 @@ gera_string_hexadecimal:
     add rdi, 2
     mov r8, 16
     mov rcx, 0 ;; quantidade de dígitos
+
 .divide:
     mov rdx, 0
     div r8 ;; resto em rdx
@@ -346,6 +330,7 @@ gera_string_hexadecimal:
     inc rcx
     cmp rax, 0
     jne .divide
+
 .desempilha:
     pop rdx
     mov [rdi], dl
@@ -355,6 +340,7 @@ gera_string_hexadecimal:
     mov byte [rdi], 10
     mov byte [rdi + 1], 0
     ret
+
 grava_string_arquivo:
     mov rdi, [rsp+8]
     mov rsi, [rsp+16]
@@ -363,6 +349,7 @@ grava_string_arquivo:
     mov rdx, rcx
     syscall
     ret
+    
 fim_programa:
     mov rax, 60
     mov rdi, 0

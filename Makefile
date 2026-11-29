@@ -1,7 +1,7 @@
 ASM = nasm
 LD = ld
 
-TARGET = Solucao_esqueleto
+TARGET = decodificador
 
 all: programa
 

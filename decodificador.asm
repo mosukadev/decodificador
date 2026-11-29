@@ -189,10 +189,10 @@ _encontrar_tamanho:
     ret
 
 tamanho_utf8:
-    ;mov rcx, [rsp+8]
-    ;and rcx, 10000000b
-    ;cmp rcx, 00000000b
-    ;je .tamanho_1_bytes
+    mov rcx, [rsp+8]
+    and rcx, 10000000b
+    cmp rcx, 00000000b
+    je .tamanho_1_bytes
     mov rcx, [rsp+8]
     and rcx, 11100000b
     cmp rcx, 11000000b
@@ -201,29 +201,75 @@ tamanho_utf8:
     and rcx, 11110000b
     cmp rcx, 11100000b
     je .tamanho_3_bytes
-    mov rcx, [rsp+8]
-    and rcx, 11111000b
-    cmp rcx, 11110000b
-    je .tamanho_4_bytes
+    ;mov rcx, [rsp+8]
+    ;and rcx, 11111000b
+    ;cmp rcx, 11110000b
+    ;je .tamanho_4_bytes
 
-.tamanho_1_bytes:
-    mov rax, 1
-    jmp .fim_tamanho_utf8
-
-.tamanho_2_bytes:
-    mov rax, 2
+.tamanho_4_bytes:
+    mov rax, 4
     jmp .fim_tamanho_utf8
 
 .tamanho_3_bytes:
     mov rax, 3
     jmp .fim_tamanho_utf8
 
-.tamanho_4_bytes:
-    mov rax, 4
+.tamanho_2_bytes:
+    mov rax, 2
+    jmp .fim_tamanho_utf8
+
+.tamanho_1_bytes:
+    mov rax, 1
     jmp .fim_tamanho_utf8
 
 .fim_tamanho_utf8:
     ret
+
+decodifica_utf8:
+    mov rcx, [rsp+16]
+    mov r8, 0
+    mov rsi, [rsp+8]
+    movzx rax, byte [rsi]
+
+    cmp rcx, 1
+    je .tamanho_1_bytes
+    cmp rcx, 2
+    je .tamanho_2_bytes
+    cmp rcx, 3
+    je .tamanho_3_bytes
+
+.tamanho_4_bytes:
+    and rax, 0x07
+    jmp .loop_bytes
+
+.tamanho_3_bytes:
+    and rax, 0x0F
+    jmp .loop_bytes
+
+.tamanho_2_bytes:
+    and rax, 0x1F
+    jmp .loop_bytes
+
+.tamanho_1_bytes:
+    and rax, 0x7F
+    jmp .loop_bytes
+
+.loop_bytes:
+    inc r8
+    cmp rcx, r8
+    jle .fim_decodifica_utf8
+
+    shl rax, 6
+
+    movzx rdx, byte [rsi+r8]
+    and rdx, 00111111b
+    or rax, rdx
+
+    jmp .loop_bytes
+
+.fim_decodifica_utf8:
+    ret
+
 
 ; rax=valor do code point
 ; rdi=endereço do buffer

@@ -1,5 +1,6 @@
+; NASM x86-64 Linux
 
-; Esqueleto NASM x86-64 Linux
+default rel
 
 global _start
 
@@ -10,6 +11,7 @@ section .data
     tam_saida equ $ - msg_saida
     nova_linha db 10
     digitos_hex db "0123456789ABCDEF"
+
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -19,50 +21,44 @@ section .bss
     descr_saida   resq 1
     code_point    resq 1
     buffer       resb 256
+    bytes_utf8   resb 4
 
 section .text
 
 _start:
-    ; TODO: solicitar e ler nome do arquivo de entrada
+    ; solicitar e ler nome do arquivo de entrada
         
-    mov rax, 1
-    mov rdi, 1
-    mov rsi, msg_entrada
-    mov rdx, tam_entrada
-    syscall
+    ; mov rax, 1
+    ; mov rdi, 1
+    ; mov rsi, msg_entrada
+    ; mov rdx, tam_entrada
+    ; syscall
+    lea rax, [msg_entrada]
+    push rax
+    call escreve_string
+    add rsp, 8
 
-    ; lea rax, [buffer]
-    ; push rax
+    push qword 255
     lea rax, [nome_entrada]
     push rax
-    call _ler_string
+    call le_string
+    add rsp, 16
+
+    ; solicitar e ler nome do arquivo de saída
+
+    lea rax, [msg_saida]
+    push rax
+    call escreve_string
     add rsp, 8
-    
-    ; lea rax, [nome_entrada]
-    ; push rax
-    ; call _escrever_string
-    ; add rsp,8
 
-    ; TODO: solicitar e ler nome do arquivo de saída
-
-    mov rax, 1
-    mov rdi, 1
-    mov rsi, msg_saida
-    mov rdx, tam_saida
-    syscall
-
+    push qword 255
     lea rax, [nome_saida]
     push rax
-    call _ler_string
-    add rsp, 8
+    call le_string
+    add rsp, 16
 
-    ; lea rax, [nome_saida]
-    ; push rax
-    ; call _escrever_string
-    ; add rsp, 8
+    ; abrir arquivos usando abre_arquivo
 
-
-    ; TODO: abrir arquivos usando abre_arquivo
     ; Os parâmetros são passados na ordem inversa da
     ; documentação devido à pilha!
 
@@ -79,6 +75,33 @@ _start:
     add rsp, 16
 
     mov [descr_saida], rax
+
+.loop_leitura_utf8:
+
+    ; loop de leitura byte a byte
+
+    push qword byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 0
+    jle .finaliza
+
+    mov al, [byte_arq]
+    mov [bytes_utf8], al
+
+    ; determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+
+    movzx rax, byte [bytes_utf8]
+    push qword rax
+    call tamanho_utf8
+    add rsp, 8
+    mov r12, rax
+
+    xor r13, r13
+
+    call loop_leitura_bytes
     
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
@@ -86,6 +109,17 @@ _start:
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     lea rax, [buffer_hex]
     push rax
+    ; combinar bits para reconstruir o code point
+
+    push r12
+    push qword bytes_utf8
+    call decodifica_utf8
+    add rsp, 16
+    mov [code_point], rax
+
+    ; chamar gera_string_hexadecimal e grava_string_arquivo
+
+    push qword buffer_hex
     push qword[code_point]
     call gera_string_hexadecimal
     add rsp, 16 
@@ -94,8 +128,13 @@ _start:
     push qword [descr_saida]
     call grava_string_arquivo
     add rsp, 16
-    ; TODO: fechar os arquivos e encerrar com sys_exit
-    
+
+    jmp .loop_leitura_utf8
+
+.finaliza:
+
+    ; fechar os arquivos e encerrar com sys_exit
+
     push qword [descr_entrada]
     call fecha_arquivo
     add rsp, 8
@@ -105,7 +144,26 @@ _start:
     add rsp, 8
 
     jmp fim_programa
+
+loop_leitura_bytes:
+
+    inc r13
+    cmp r13, r12
+    jge .fim_loop_leitura_bytes
+
+    push qword byte_arq
+    push qword [descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+    mov al, [byte_arq]
+    mov [bytes_utf8 + r13], al
+
     
+    jmp loop_leitura_bytes
+
+.fim_loop_leitura_bytes:
+    ret
+
 ; rdi=endereço da var com o nome do arquivo
 ; rsi=modo_abertura
 ; return -> rax=descritor do arquivo
@@ -141,14 +199,14 @@ fecha_arquivo:
 
     ret
  
-
-_ler_string:
+le_string:
     mov rsi, [rsp + 8]
+    mov rdx, [rsp + 16]
 
     mov rax, 0
     mov rdi, 0
     ; mov rsi, buffer
-    mov rdx, 255
+    ; mov rdx, 255
     syscall
 
     cmp rax, 0
@@ -162,7 +220,7 @@ _ler_string:
     mov byte [rsi + rax], 0
     ret
 
-_escrever_string:
+escreve_string:
     mov rsi, [rsp+8]
     call _encontrar_tamanho
 
@@ -171,14 +229,13 @@ _escrever_string:
     mov rdx, rcx ;; pega o tamanho que enconjtrou em encontar tamanho
     syscall
 
-    mov rax, 1
-    mov rdi, 1
-    mov rsi, nova_linha
-
+    ret
+    ; mov rax, 1
+    ; mov rdi, 1
+    ; mov rsi, nova_linha
 
 _encontrar_tamanho:
     xor rcx, rcx
-
 
 .loop_tamanho:
     cmp byte [rsi + rcx] , 0
@@ -189,6 +246,85 @@ _encontrar_tamanho:
 
 .fim_tamanho:
     ret
+
+tamanho_utf8:
+    mov rcx, [rsp+8]
+    and rcx, 10000000b
+    cmp rcx, 00000000b
+    je .tamanho_1_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11100000b
+    cmp rcx, 11000000b
+    je .tamanho_2_bytes
+    mov rcx, [rsp+8]
+    and rcx, 11110000b
+    cmp rcx, 11100000b
+    je .tamanho_3_bytes
+
+.tamanho_4_bytes:
+    mov rax, 4
+    jmp .fim_tamanho_utf8
+
+.tamanho_3_bytes:
+    mov rax, 3
+    jmp .fim_tamanho_utf8
+
+.tamanho_2_bytes:
+    mov rax, 2
+    jmp .fim_tamanho_utf8
+
+.tamanho_1_bytes:
+    mov rax, 1
+    jmp .fim_tamanho_utf8
+
+.fim_tamanho_utf8:
+    ret
+
+decodifica_utf8:
+    mov rsi, [rsp+8]
+    mov rcx, [rsp+16]
+    movzx rax, byte [rsi]
+    mov r8, 0
+
+    cmp rcx, 1
+    je .tamanho_1_bytes
+    cmp rcx, 2
+    je .tamanho_2_bytes
+    cmp rcx, 3
+    je .tamanho_3_bytes
+
+.tamanho_4_bytes:
+    and rax, 0x07
+    jmp .loop_bytes
+
+.tamanho_3_bytes:
+    and rax, 0x0F
+    jmp .loop_bytes
+
+.tamanho_2_bytes:
+    and rax, 0x1F
+    jmp .loop_bytes
+
+.tamanho_1_bytes:
+    and rax, 0x7F
+    jmp .loop_bytes
+
+.loop_bytes:
+    inc r8
+    cmp rcx, r8
+    jle .fim_decodifica_utf8
+
+    shl rax, 6
+
+    movzx rdx, byte [rsi+r8]
+    and rdx, 00111111b
+    or rax, rdx
+
+    jmp .loop_bytes
+
+.fim_decodifica_utf8:
+    ret
+
 ; rax=valor do code point
 ; rdi=endereço do buffer
 gera_string_hexadecimal:
@@ -199,6 +335,7 @@ gera_string_hexadecimal:
     add rdi, 2
     mov r8, 16
     mov rcx, 0 ;; quantidade de dígitos
+
 .divide:
     mov rdx, 0
     div r8 ;; resto em rdx
@@ -207,6 +344,7 @@ gera_string_hexadecimal:
     inc rcx
     cmp rax, 0
     jne .divide
+
 .desempilha:
     pop rdx
     mov [rdi], dl
@@ -216,14 +354,17 @@ gera_string_hexadecimal:
     mov byte [rdi], 10
     mov byte [rdi + 1], 0
     ret
+
 grava_string_arquivo:
     mov rsi, [rsp+16]
     call _encontrar_tamanho
-    mov rdx, rcx
+    mov rsi, [rsp+16]
     mov rdi, [rsp+8]
+    mov rdx, rcx
     mov rax, 1
     syscall
     ret
+    
 fim_programa:
     mov rax, 60
     mov rdi, 0

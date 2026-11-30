@@ -15,6 +15,12 @@ section .data
     msg_erro_arquivo db "Erro ao abrir o arquivo.", 10
     tam_erro_arquivo equ $ - msg_erro_arquivo
 
+    msg_erro_leitura db "Erro ao ler arquivo", 10
+    tam_erro_leitura equ $ - msg_erro_leitura
+
+    msg_erro_escrita db "Erro ao escrever", 10
+    tam_erro_escrita equ $ - msg_erro_escrita
+    
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -220,6 +226,8 @@ le_string:
     ; mov rdx, 255
     syscall
 
+    cmp rax,0
+    jl .erro_leitura
     cmp rax, 0
     je .fim_leitura
 
@@ -231,6 +239,11 @@ le_string:
     mov byte [rsi + rax], 0
     ret
 
+.erro_leitura:
+    mov rsi, msg_erro_leitura
+    mov rdx, tam_erro_leitura
+    jmp erro_handler
+
 escreve_string:
     mov rsi, [rsp+8]
     call _encontrar_tamanho
@@ -240,11 +253,19 @@ escreve_string:
     mov rdx, rcx ;; pega o tamanho que enconjtrou em encontar tamanho
     syscall
 
+    cmp rax, 0
+    jl .erro_escrita
+
     ret
     ; mov rax, 1
     ; mov rdi, 1
     ; mov rsi, nova_linha
 
+.erro_escrita:
+    mov rsi, msg_erro_escrita
+    mov rdx, tam_erro_escrita
+    jmp erro_handler
+    
 _encontrar_tamanho:
     xor rcx, rcx
 

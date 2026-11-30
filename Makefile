@@ -12,4 +12,7 @@ programa: $(TARGET).asm
 clean:
 	rm -f $(TARGET).o $(TARGET)
 
-.PHONY: all clean
+run:
+	./$(TARGET)
+
+.PHONY: all clean run

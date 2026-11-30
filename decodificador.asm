@@ -12,6 +12,9 @@ section .data
     nova_linha db 10
     digitos_hex db "0123456789ABCDEF"
 
+    msg_erro_arquivo db "Erro ao abrir o arquivo.", 10
+    tam_erro_arquivo equ $ - msg_erro_arquivo
+
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -175,7 +178,15 @@ abre_arquivo:
     mov rdx, 438
     syscall
 
+    test rax, rax
+    js .erro_arquivo
+
     ret
+
+.erro_arquivo:
+    mov rsi, msg_erro_arquivo
+    mov rdx, tam_erro_arquivo
+    jmp erro_handler
 
 ; rdi=descritor do arquivo
 ; rsi=endreço da var que armazena o byte
@@ -364,6 +375,13 @@ grava_string_arquivo:
     mov rax, 1
     syscall
     ret
+
+erro_handler:
+    mov rax, 1
+    mov rdi, 1
+    syscall
+
+    jmp fim_programa
     
 fim_programa:
     mov rax, 60
